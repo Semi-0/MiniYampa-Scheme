@@ -17,6 +17,8 @@
      (lambda (time)
        (f (signal time)))))
 
+
+
 ;; A signal function that doubles numbers
 (define double-sf (arr (lambda (x) (* x 2))))
 
