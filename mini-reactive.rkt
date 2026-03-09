@@ -3,6 +3,9 @@
 
 (define nothing 'nothing)
 (define nothing? (lambda (x) (eq? x nothing)))
+(define some? (lambda (x) (not (nothing? x))))
+
+;; signal accumulates delta?
 
 (define signal-f
   (lambda (f)
@@ -46,6 +49,43 @@
 (define (in-range? t a b)
   (and (>= a t) (< b t)))
 
+
+(define (demand-aware-behavior initial-value)
+  (let* ((evts (list (list 0 initial-value))) ;; Internal storage (Arena)
+         (max-demand 1)                       ;; How far back they've asked
+         (current-t 0))
+
+    (define (push! t val)
+      (set! current-t t)
+      (set! evts (cons (list t val) evts))
+      (let ((cutoff (- current-t max-demand)))
+        (set! evts (filter (lambda (e) (>= (car e) cutoff)) evts))))
+
+    
+    (define (pull t-requested)
+      (let ((offset (- current-t t-requested)))
+        (if (> offset max-demand)
+            (begin
+              (set! max-demand offset) ;; "I notice you want more history!"
+              (display (string-append "Demand expanded to: " (number->string offset) "\n")))
+            #f))
+
+      ;; 2. Standard search in the history
+      (let loop ((remaining evts))
+        (cond ((null? remaining) initial-value) ;; Fallback if too old
+              ((>= (caar remaining) t-requested) 
+               (if (or (null? (cdr remaining)) (< (caadr remaining) t-requested))
+                   (cadar remaining) ;; Found the value at that time
+                   (loop (cdr remaining))))
+              (else (loop (cdr remaining))))))
+
+    (define (dispatch tag)
+      (cond ((eq? tag 'push) push!)
+            ((eq? tag 'pull) pull)
+            ((eq? tag 'stats) (list 'demand max-demand 'buffer-size (length evts)))))
+    dispatch))
+
+;; using behavior to sample?
 (define (behavior f initial)
     (let ((evts (list (event 0 initial))))
 
@@ -78,11 +118,12 @@
     (lambda (tag . args)
       (cond 
         [(eq? tag 'push)
-         (let ((new-signal (car args)))
-           (set! current-state (f current-state new-signal))
+         (let ((new-event (car args)))
+           (set! current-state (f current-state new-event))
            current-state)]
         [(eq? tag 'pull)
-         current-state])))) 
+         (lambda (t) current-state)
+])))) 
 
 
 (define (behavior-reduce f initial)
