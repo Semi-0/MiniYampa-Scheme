@@ -1,0 +1,22 @@
+#lang racket
+(define stream-creator
+  (lambda (observe)
+    (lambda (observed)
+      (observe observed))))
+
+
+(define (map f)
+  (lambda (observe)
+    (lambda (observed)
+      (observe (f observed)))))
+
+(define constant
+  (lambda (observe)
+    (observe 1)))
+
+
+
+
+(define plus
+  (map (lambda (x) (+ x 1))))
+

@@ -387,3 +387,125 @@
            (execution-node? (branch-value configuration-tree)))
       (execution-node-situation (branch-value configuration-tree))
       (error "configuration-tree-current-situation: invalid configuration tree")))
+
+
+
+(define counter-world
+  (make-basic-action-theory
+   0
+   (lambda (action situation)
+     (cond ((eq? action 'increment) (+ situation 1))
+           ((eq? action 'decrement) (- situation 1))
+           ((eq? action 'double)    (* situation 2))
+           (else
+            (error "unknown action" action))))
+   (lambda (action situation)
+     (cond ((eq? action 'decrement)
+            (> situation 0))
+           (else
+            #t)))))
+
+(define increment-program
+  (make-atomic-program
+   (make-primitive-action-generator
+    (lambda (situation) 'increment))))
+
+(define decrement-program
+  (make-atomic-program
+   (make-primitive-action-generator
+    (lambda (situation) 'decrement))))
+
+(define double-program
+  (make-atomic-program
+   (make-primitive-action-generator
+    (lambda (situation) 'double))))
+
+(define program-1
+  (make-sequential-program
+   increment-program
+   double-program))
+
+(define execution-1
+  (build-nondeterministic-execution-tree
+   counter-world
+   program-1
+   0))
+
+(define program-2
+  (make-choice-program
+   increment-program
+   double-program))
+
+(define execution-2
+  (build-nondeterministic-execution-tree
+   counter-world
+   program-2
+   3))
+
+
+(define adaptive-program
+  (make-atomic-program
+   (make-primitive-action-generator
+    (lambda (situation)
+      (if (< situation 5)
+          'increment
+          'decrement)))))
+
+(define adaptive-at-2
+  (build-nondeterministic-execution-tree
+   counter-world
+   adaptive-program
+   2))
+
+(define adaptive-at-8
+  (build-nondeterministic-execution-tree
+   counter-world
+   adaptive-program
+   8))
+
+(define program-4
+  (make-sequential-program
+   increment-program
+   (make-choice-program
+    double-program
+    decrement-program)))
+
+(define execution-4
+  (build-nondeterministic-execution-tree
+   counter-world
+   program-4
+   2))
+
+(define level-1
+  (immediate-successor-configurations execution-4))
+
+(define left-program
+  (make-sequential-program
+   increment-program
+   double-program))
+
+(define right-program
+  increment-program)
+
+(define concurrent-program
+  (make-concurrent-program
+   left-program
+   right-program))
+
+(define concurrent-execution
+  (build-nondeterministic-execution-tree
+   counter-world
+   concurrent-program
+   1))
+
+(define level-a
+  (immediate-successor-configurations concurrent-execution))
+
+(define (show-next-situations configuration-tree)
+  (map configuration-tree-current-situation
+       (immediate-successor-configurations configuration-tree)))
+
+(show-next-situations execution-1)
+(show-next-situations execution-2)
+(show-next-situations execution-4)
+(show-next-situations concurrent-execution)
